@@ -308,6 +308,13 @@ class CafeStateManager {
     }>;
   }): Order {
     const resolvedItems = orderParams.items.map(reqItem => {
+      if (!reqItem || typeof reqItem.menuItemId !== 'string') {
+        throw new Error('Each order item must specify a valid menuItemId.');
+      }
+      const quantity = Number(reqItem.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        throw new Error(`Invalid quantity for ${reqItem.menuItemId}: must be an integer between 1 and 50.`);
+      }
       const itemDef = this.menu.find(m => m.id === reqItem.menuItemId);
       if (!itemDef) {
         throw new Error(`Menu item not found: ${reqItem.menuItemId}`);
@@ -318,7 +325,7 @@ class CafeStateManager {
         stationType: itemDef.stationType,
         prepTimeSeconds: itemDef.basePrepTimeSeconds,
         price: itemDef.price,
-        quantity: reqItem.quantity,
+        quantity,
         selectedOptions: reqItem.selectedOptions
       };
     });

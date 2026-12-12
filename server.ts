@@ -13,13 +13,19 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function clampFiniteNumber(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
 async function startServer() {
   const app = express();
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
   // 1. Mandatory Top-Level Request Deserialization (Ordering Guarantee)
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   // 2. API Routes: Menu & Recommendations
   app.get('/api/v1/menu', (_req: Request, res: Response) => {
@@ -130,13 +136,13 @@ async function startServer() {
     try {
       const body = (req.body && typeof req.body === 'object') ? req.body : {};
       const params: SimulationParams = {
-        arrivalRatePerHour: Math.max(10, Math.min(300, Number(body.arrivalRatePerHour) || 120)),
-        cashierCount: Math.max(1, Math.min(6, Number(body.cashierCount) || 2)),
-        baristaCountEspresso: Math.max(1, Math.min(6, Number(body.baristaCountEspresso) || 2)),
-        baristaCountBrew: Math.max(1, Math.min(4, Number(body.baristaCountBrew) || 1)),
-        baristaCountBakery: Math.max(1, Math.min(4, Number(body.baristaCountBakery) || 1)),
-        digitalAdoptionRate: Math.max(0, Math.min(1, Number(body.digitalAdoptionRate) ?? 0.45)),
-        smartRoutingEnabled: Boolean(body.smartRoutingEnabled ?? true),
+        arrivalRatePerHour: clampFiniteNumber(body.arrivalRatePerHour, 120, 10, 300),
+        cashierCount: Math.round(clampFiniteNumber(body.cashierCount, 2, 1, 6)),
+        baristaCountEspresso: Math.round(clampFiniteNumber(body.baristaCountEspresso, 2, 1, 6)),
+        baristaCountBrew: Math.round(clampFiniteNumber(body.baristaCountBrew, 1, 1, 4)),
+        baristaCountBakery: Math.round(clampFiniteNumber(body.baristaCountBakery, 1, 1, 4)),
+        digitalAdoptionRate: clampFiniteNumber(body.digitalAdoptionRate, 0.45, 0, 1),
+        smartRoutingEnabled: typeof body.smartRoutingEnabled === 'boolean' ? body.smartRoutingEnabled : true,
         durationMinutes: 60
       };
 

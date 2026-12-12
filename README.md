@@ -8,7 +8,7 @@ CafeFlow is a smart cafe operating system engineered for Google Cloud Run and Go
 
 CafeFlow implements strict security and operational resilience principles:
 - **Zero Insecure Defaults & Zero Hardcoding**: API keys are injected at runtime via Google Cloud Secret Manager or environment variables (`GEMINI_API_KEY`).
-- **Resilient AI Fallback Ladder**: The Gemini Flow Advisor uses a 4-tier fallback cascade (`gemini-3.6-flash` → `gemini-3.1-flash-lite` → `gemini-flash-latest` → `gemini-3.7-flash`) with graceful heuristic degradation.
+- **Resilient AI Fallback Ladder**: The Gemini Flow Advisor uses a 4-tier fallback cascade (`gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.1-flash-lite` → `gemini-flash-latest`) with schema validation and graceful heuristic degradation.
 - **Top-Level Deserialization & Payload Hygiene**: Express middleware decodes JSON payloads safely before all routes; all database/state payloads are sanitized against undefined values.
 
 ### Load-Aware Recommendation Formula

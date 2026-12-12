@@ -1,21 +1,52 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type, type Schema } from '@google/genai';
 import type { StationLoad, AiBottleneckAdvice } from '../api/types.ts';
 
 // Mandatory Resilient Fallback Ladder
 const MODEL_FALLBACK_LADDER = [
+  'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3.1-flash-lite',
-  'gemini-flash-latest',
-  'gemini-3.7-flash'
+  'gemini-flash-latest'
 ] as const;
 
+const ADVICE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    summary: { type: Type.STRING },
+    criticalStation: {
+      type: Type.STRING,
+      enum: ['ESPRESSO', 'BATCH_BREW', 'BAKERY', 'NONE']
+    },
+    operationalActions: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING }
+    },
+    staffingReallocation: { type: Type.STRING },
+    dynamicPricingOrNudgeHint: { type: Type.STRING },
+    confidenceScore: { type: Type.NUMBER }
+  },
+  required: [
+    'summary',
+    'criticalStation',
+    'operationalActions',
+    'staffingReallocation',
+    'dynamicPricingOrNudgeHint',
+    'confidenceScore'
+  ]
+};
+
+export function hasConfiguredGeminiKey(rawKey = process.env.GEMINI_API_KEY): boolean {
+  const trimmed = (rawKey ?? '').trim();
+  return Boolean(trimmed && trimmed !== 'MY_GEMINI_API_KEY');
+}
+
 export async function getAiBottleneckAdvice(stationLoads: StationLoad[]): Promise<AiBottleneckAdvice> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
 
   // Prepare fallback heuristic if API key is not yet set or external call fails
   const fallbackAdvice = generateHeuristicAdvice(stationLoads);
 
-  if (!apiKey) {
+  if (!hasConfiguredGeminiKey(apiKey)) {
     return fallbackAdvice;
   }
 
@@ -61,16 +92,39 @@ Respond with pure JSON conforming to this schema without Markdown backticks:
         contents: prompt,
         config: {
           temperature: 0.2,
-          responseMimeType: 'application/json'
+          responseMimeType: 'application/json',
+          responseSchema: ADVICE_SCHEMA
         }
       });
 
       if (response && response.text) {
-        const parsed = JSON.parse(response.text.trim()) as AiBottleneckAdvice;
-        return {
-          ...parsed,
-          confidenceScore: parsed.confidenceScore || 0.92
-        };
+        const cleaned = response.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+        const parsed = JSON.parse(cleaned) as Partial<AiBottleneckAdvice>;
+        const validStations = new Set(['ESPRESSO', 'BATCH_BREW', 'BAKERY', 'NONE']);
+        if (
+          typeof parsed.summary === 'string' &&
+          parsed.summary.trim() &&
+          typeof parsed.criticalStation === 'string' &&
+          validStations.has(parsed.criticalStation) &&
+          Array.isArray(parsed.operationalActions) &&
+          typeof parsed.staffingReallocation === 'string' &&
+          typeof parsed.dynamicPricingOrNudgeHint === 'string'
+        ) {
+          const score =
+            typeof parsed.confidenceScore === 'number' && Number.isFinite(parsed.confidenceScore)
+              ? Math.max(0, Math.min(1, parsed.confidenceScore))
+              : 0.92;
+          return {
+            summary: parsed.summary.trim(),
+            criticalStation: parsed.criticalStation,
+            operationalActions: parsed.operationalActions
+              .filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+              .slice(0, 6),
+            staffingReallocation: parsed.staffingReallocation.trim(),
+            dynamicPricingOrNudgeHint: parsed.dynamicPricingOrNudgeHint.trim(),
+            confidenceScore: score
+          };
+        }
       }
     } catch (err: unknown) {
       console.warn(`[CafeFlow AI Advisor] Model ${modelName} failed or unavailable. Attempting next in ladder...`, (err as Error)?.message || err);
