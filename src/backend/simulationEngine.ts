@@ -10,7 +10,8 @@ export function runDiscreteEventSimulation(params: SimulationParams): Simulation
 
   // Run two parallel policies on deterministic pseudo-random seeds for fair comparison
   const fifoResult = simulatePolicy('FIFO_STANDARD', params, durationSec, arrivalRatePerSec, 42);
-  const smartResult = simulatePolicy('LOAD_AWARE_SMART', params, durationSec, arrivalRatePerSec, 42);
+  const smartPolicy = params.smartRoutingEnabled ? 'LOAD_AWARE_SMART' : 'FIFO_STANDARD';
+  const smartResult = simulatePolicy(smartPolicy, params, durationSec, arrivalRatePerSec, 42);
 
   const waitReduction = fifoResult.avgWaitTimeMinutes > 0
     ? Number((((fifoResult.avgWaitTimeMinutes - smartResult.avgWaitTimeMinutes) / fifoResult.avgWaitTimeMinutes) * 100).toFixed(1))

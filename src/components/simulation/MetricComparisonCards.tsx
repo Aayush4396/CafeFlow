@@ -25,6 +25,8 @@ export const MetricComparisonCards: React.FC<MetricComparisonCardsProps> = ({
           <h3 className="text-xl font-black text-white">
             {waitReductionPercent > 0 ? (
               <span>Smart Menu Nudges cut customer wait times by <strong className="text-emerald-400">-{waitReductionPercent}%</strong></span>
+            ) : fifoResult.avgWaitTimeMinutes > 4 ? (
+              <span>Smart Menu Nudges are <strong className="text-amber-400">Paused</strong> (Standard FIFO active)</span>
             ) : (
               <span>Your stations are smoothly balanced</span>
             )}

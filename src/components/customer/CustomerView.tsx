@@ -10,6 +10,7 @@ import { Coffee, Filter, Search } from 'lucide-react';
 
 interface CustomerViewProps {
   menu: MenuItem[];
+  orders?: Order[];
   stationLoads: StationLoad[];
   recommendations: ScoredRecommendation[];
   quickPickup: ScoredRecommendation[];
@@ -18,6 +19,7 @@ interface CustomerViewProps {
 
 export const CustomerView: React.FC<CustomerViewProps> = ({
   menu,
+  orders = [],
   stationLoads,
   recommendations,
   quickPickup,
@@ -29,22 +31,24 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
   const [trayItems, setTrayItems] = useState<OrderItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const categories = [
     { id: 'all', label: 'All Items' },
-    { id: 'coffee', label: 'Espresso Bar' },
-    { id: 'cold_brew', label: 'Nitro & Cold Tap' },
-    { id: 'bakery', label: 'Bakery & Food' }
+    { id: 'ESPRESSO', label: 'Espresso Bar' },
+    { id: 'BATCH_BREW', label: 'Drip, Cold Tap & Tea' },
+    { id: 'BAKERY', label: 'Bakery & Food' }
   ];
 
   const filteredMenu = menu.filter(item => {
-    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
+    const matchesCategory = selectedCategory === 'all' || item.stationType === selectedCategory;
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           item.description.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
   const handleAddToCart = (item: MenuItem, quantity: number, options: Record<string, string>) => {
+    setOrderError(null);
     setTrayItems(prev => [
       ...prev,
       {
@@ -75,6 +79,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
 
     try {
       setIsSubmitting(true);
+      setOrderError(null);
       const newOrder = await submitOrder({
         customerName: 'Mobile Guest',
         channel: 'MOBILE',
@@ -89,7 +94,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
       setActiveOrder(newOrder);
       onOrderPlaced(newOrder);
     } catch (err: unknown) {
-      alert(`Order placement error: ${(err as Error).message}`);
+      setOrderError(`Order placement error: ${(err as Error).message}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -99,8 +104,26 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
     ? stationLoads.find(l => l.stationType === modalItem.stationType)
     : undefined;
 
+  const liveActiveOrder = activeOrder
+    ? orders.find(o => o.id === activeOrder.id) || activeOrder
+    : null;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-36">
+      {orderError && (
+        <div role="alert" className="mb-6 bg-rose-950/70 border border-rose-500/40 rounded-2xl p-4 flex items-center justify-between gap-4 text-xs text-rose-200">
+          <span>{orderError}</span>
+          <div className="flex items-center gap-3 shrink-0">
+            <button onClick={handleCheckout} className="underline font-bold hover:text-white">
+              Retry Order
+            </button>
+            <button onClick={() => setOrderError(null)} className="text-rose-300 hover:text-white">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dynamic Recommendation Carousel (Steers users to low-load stations) */}
       <RecommendedCarousel
         recommendations={quickPickup.length > 0 ? quickPickup : recommendations}
@@ -147,12 +170,15 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
       />
 
       {/* Modal Customizer */}
-      <ItemModal
-        item={modalItem}
-        stationLoad={selectedItemStationLoad}
-        onClose={() => setModalItem(null)}
-        onAddToCart={handleAddToCart}
-      />
+      {modalItem && (
+        <ItemModal
+          key={modalItem.id}
+          item={modalItem}
+          stationLoad={selectedItemStationLoad}
+          onClose={() => setModalItem(null)}
+          onAddToCart={handleAddToCart}
+        />
+      )}
 
       {/* Sticky Bottom Tray & Mobile Checkout */}
       <DynamicTray
@@ -165,7 +191,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
 
       {/* Order Status Modal */}
       <OrderTrackerModal
-        order={activeOrder}
+        order={liveActiveOrder}
         onClose={() => setActiveOrder(null)}
       />
     </div>

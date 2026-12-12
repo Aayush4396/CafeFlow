@@ -83,7 +83,7 @@ export default function App() {
       const loads = await fetchStationLoads();
       setStationLoads(loads);
     } catch (err: unknown) {
-      alert(`Status update error: ${(err as Error).message}`);
+      setErrorBanner(`Status update error: ${(err as Error).message}`);
     }
   };
 
@@ -92,7 +92,7 @@ export default function App() {
       await triggerSimulatedRush();
       await loadAllData();
     } catch (err: unknown) {
-      alert(`Rush simulation error: ${(err as Error).message}`);
+      setErrorBanner(`Rush simulation error: ${(err as Error).message}`);
     }
   };
 
@@ -101,7 +101,7 @@ export default function App() {
       await triggerClearQueue();
       await loadAllData();
     } catch (err: unknown) {
-      alert(`Clear queue error: ${(err as Error).message}`);
+      setErrorBanner(`Clear queue error: ${(err as Error).message}`);
     }
   };
 
@@ -138,9 +138,10 @@ export default function App() {
 
       {/* 3. Error Banner */}
       {errorBanner && (
-        <div className="bg-rose-900/50 border-b border-rose-700/50 p-3 text-center text-xs text-rose-200">
+        <div role="alert" className="bg-rose-900/50 border-b border-rose-700/50 p-3 text-center text-xs text-rose-200 flex items-center justify-center gap-3">
           <span>{errorBanner}</span>
-          <button onClick={loadAllData} className="ml-3 underline font-bold">Retry</button>
+          <button onClick={loadAllData} className="underline font-bold hover:text-white">Retry</button>
+          <button onClick={() => setErrorBanner(null)} className="text-rose-300 hover:text-white">Dismiss</button>
         </div>
       )}
 
@@ -149,6 +150,7 @@ export default function App() {
         {activeTab === 'CUSTOMER' && (
           <CustomerView
             menu={menu}
+            orders={orders}
             stationLoads={stationLoads}
             recommendations={recommendations}
             quickPickup={quickPickup}

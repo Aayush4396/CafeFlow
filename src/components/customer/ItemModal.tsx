@@ -15,16 +15,16 @@ export const ItemModal: React.FC<ItemModalProps> = ({
   onClose,
   onAddToCart
 }) => {
-  if (!item) return null;
-
   const [quantity, setQuantity] = useState(1);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
-    if (item.options?.sizes?.length) initial.size = item.options.sizes[0];
-    if (item.options?.milks?.length) initial.milk = item.options.milks[0];
-    if (item.options?.sweetness?.length) initial.sweetness = item.options.sweetness[0];
+    if (item?.options?.sizes?.length) initial.size = item.options.sizes[0];
+    if (item?.options?.milks?.length) initial.milk = item.options.milks[0];
+    if (item?.options?.sweetness?.length) initial.sweetness = item.options.sweetness[0];
     return initial;
   });
+
+  if (!item) return null;
 
   const isCongested = stationLoad?.status === 'CONGESTED';
   const waitMinutes = stationLoad?.estimatedWaitMinutes || 1;
